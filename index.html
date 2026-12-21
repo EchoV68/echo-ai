@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d13" />
+  <meta name="description" content="Zero-server, 100% browser-local AI assistant powered by WebGPU + WebLLM and IndexedDB." />
+  <title>Echo — Zero-Server Private AI</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell app-shell-static" id="appShell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="emblem" id="echoEmblem" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <polygon points="14,2 24,14 14,26 4,14" stroke="currentColor" stroke-width="1.6" fill="currentColor" fill-opacity="0.14"/>
+            <polygon points="14,7 19,14 14,21 9,14" fill="currentColor" fill-opacity="0.85"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Echo</span>
+          <span class="brand-sub">zero-server private ai · webgpu</span>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <div class="module-pill" id="activeModulePill" title="Active Echo mode">
+          <span class="dot"></span>
+          <span id="activeModuleLabel">CORE</span>
+          <span class="slot-tag" id="activeSlotTag">local</span>
+        </div>
+
+        <button class="status-chip" id="engineStatusBtn" title="Configure in-browser Qwen2.5 WebGPU model">
+          <span class="status-dot" id="engineStatusDot"></span>
+          <span id="engineStatusText">Checking WebGPU…</span>
+        </button>
+
+        <button class="icon-btn" id="openSettingsBtn" title="Settings & Local Backup" aria-label="Settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Single-frame 2-column dashboard -->
+    <main class="dashboard">
+      <!-- Left / Main: Chat Stream + WebLLM Init Banner -->
+      <section class="chat-panel chat-panel-static" id="chatPanel" aria-label="Echo Chat">
+        <!-- WebGPU / WebLLM Download & Init Progress Banner -->
+        <div class="model-banner" id="modelBanner">
+          <div class="model-banner-top">
+            <div>
+              <div class="model-banner-title" id="modelBannerTitle">In-Browser AI Engine (WebLLM · WebGPU)</div>
+              <div class="model-banner-sub" id="modelBannerSub">Qwen2.5-1.5B-Instruct-q4f16_1-MLC · cached offline after first load</div>
+            </div>
+            <button type="button" class="mini-btn primary" id="loadModelBtn">Load Model</button>
+          </div>
+          <div class="progress-row hidden" id="modelProgressRow">
+            <div class="progress-track"><span class="progress-fill" id="modelProgressFill"></span></div>
+            <span class="progress-pct" id="modelProgressPct">0%</span>
+          </div>
+          <div class="webgpu-warning hidden" id="webgpuWarning"></div>
+        </div>
+
+        <div class="chat-stream" id="chatStream"></div>
+
+        <div class="composer-dock">
+          <div class="quick-prompts" id="quickPrompts">
+            <button type="button" class="prompt-chip" data-prompt="Add task Review Echo backup export due tomorrow high priority">+ Log task</button>
+            <button type="button" class="prompt-chip" data-prompt="List my tasks">List tasks</button>
+            <button type="button" class="prompt-chip" data-prompt="Explain WebGPU local inference in two crisp sentences.">About WebGPU</button>
+            <button type="button" class="prompt-chip" data-prompt="Give me a quick Python snippet for reading a JSON file.">Code snippet</button>
+          </div>
+
+          <form class="composer-form" id="chatForm">
+            <textarea
+              id="chatInput"
+              rows="1"
+              placeholder="Message Echo — runs 100% inside your browser via WebGPU…"
+              aria-label="Message Echo"
+            ></textarea>
+            <button type="submit" class="send-btn" id="sendBtn" aria-label="Send message">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </form>
+
+          <div class="composer-meta">
+            <span id="modelSummary">Model: Qwen2.5-1.5B-Instruct-q4f16_1-MLC</span>
+            <span id="privacyBadge">Zero server · IndexedDB local storage · Offline-ready</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Red-Team Toggle + Tasks & Memory (IndexedDB) -->
+      <aside class="side-panel" aria-label="Echo Workspace Context">
+        <div class="card redteam-card" id="redTeamCard">
+          <div class="redteam-row">
+            <div>
+              <div class="card-eyebrow">ADVERSARIAL · NO TOOLS</div>
+              <div class="redteam-title">Red-Team Critique</div>
+              <div class="redteam-sub">Stress-tests your ideas for flaws</div>
+            </div>
+            <label class="switch" aria-label="Toggle Red-Team critique mode">
+              <input type="checkbox" id="redTeamToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card side-tabs-card">
+          <div class="tab-bar two" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="tasks" role="tab">
+              Tasks <span class="tab-count" id="tasksCount">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-tab="memory" role="tab">
+              Memory <span class="tab-count" id="memoryCount">0</span>
+            </button>
+          </div>
+
+          <!-- Tasks Tab (IndexedDB) -->
+          <div class="tab-pane active" id="tab-tasks">
+            <form class="inline-add" id="taskAddForm">
+              <input type="text" id="taskTitleInput" placeholder="New task or quick dump…" maxlength="180" />
+              <select id="taskKindSelect" aria-label="Item type">
+                <option value="task">Task</option>
+                <option value="deadline">Deadline</option>
+                <option value="dump">Dump</option>
+              </select>
+              <button type="submit" class="mini-btn primary">Add</button>
+            </form>
+            <div class="compact-list" id="tasksList"></div>
+          </div>
+
+          <!-- Memory Tab (IndexedDB) -->
+          <div class="tab-pane" id="tab-memory">
+            <div class="memory-toolbar">
+              <input type="search" id="memorySearchInput" placeholder="Search memory facts…" />
+              <button type="button" class="mini-btn" id="compactMemoryBtn" title="Extract durable facts from chat">Compact</button>
+            </div>
+            <form class="inline-add" id="memoryAddForm">
+              <input type="text" id="memoryFactInput" placeholder="Add a fact to remember…" maxlength="160" />
+              <button type="submit" class="mini-btn">Save</button>
+            </form>
+            <div class="memory-hint" id="memoryHint">Stored locally in IndexedDB</div>
+            <div class="compact-list" id="memoryList"></div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Settings & Local Backup Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsTitle">Echo — Zero-Server Configuration</h2>
+          <p class="modal-sub">All data stays in browser IndexedDB · models cache via WebLLM</p>
+        </div>
+        <button class="icon-btn" id="closeSettingsBtn" aria-label="Close settings">✕</button>
+      </div>
+
+      <form id="settingsForm" class="modal-body">
+        <div class="field-row">
+          <div class="field-group">
+            <label for="modelSelect">In-Browser Model (WebGPU)</label>
+            <select id="modelSelect">
+              <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">Qwen2.5 1.5B Instruct (Fast)</option>
+              <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen2.5 3B Instruct (Better)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="maxTokensInput">Max Tokens (per reply)</label>
+            <input type="number" id="maxTokensInput" min="64" max="4096" step="64" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="personaPromptInput">Core Persona Prompt (stored in IndexedDB)</label>
+          <textarea id="personaPromptInput" rows="4" placeholder="Define Echo's tone and rules…"></textarea>
+        </div>
+
+        <div class="data-controls-section">
+          <div class="audit-header">
+            <span>Portable Browser Backup &amp; Storage</span>
+            <button type="button" class="text-btn danger" id="clearChatBtn">Clear chat history</button>
+          </div>
+          <div class="data-btn-row">
+            <button type="button" class="mini-btn" id="exportBackupBtn">Export JSON Backup</button>
+            <button type="button" class="mini-btn" id="importBackupBtn">Import JSON Backup</button>
+            <input type="file" id="importBackupInput" accept=".json,application/json" class="hidden" />
+            <button type="button" class="mini-btn danger" id="resetAllBtn">Reset All Data</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span class="save-feedback" id="settingsFeedback"></span>
+          <button type="button" class="mini-btn" id="cancelSettingsBtn">Close</button>
+          <button type="submit" class="mini-btn primary">Save &amp; Apply</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js" type="module"></script>
+</body>
+</html>

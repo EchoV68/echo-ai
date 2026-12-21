@@ -1,0 +1,19 @@
+{
+  "name": "Echo — Zero-Server Private AI",
+  "short_name": "Echo AI",
+  "description": "100% browser-local AI assistant powered by WebGPU + WebLLM and IndexedDB.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d13",
+  "theme_color": "#090d13",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
